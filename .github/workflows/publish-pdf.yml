@@ -1,0 +1,74 @@
+name: Publish PDF
+
+"on": [push, workflow_dispatch]
+
+permissions: {}
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only the runner's copy changes. If already corrected, this does nothing.
+      - name: Protect commas in the Melrose publisher field for BibTeX
+        run: |
+          sed -i.bak 's/publisher = {\(A K Peters, Ltd\., Wellesley, MA\)}/publisher = {{\1}}/' references.bib
+
+      - name: Compile the paper with pdfLaTeX and BibTeX
+        uses: xu-cheng/latex-action@6549dc21effb2730855a1281407ecfcececc6c1b # 4.1.0
+        with:
+          root_file: main.tex
+          texlive_version: "2026"
+          args: >-
+            -norc -pdf -halt-on-error -interaction=nonstopmode -file-line-error
+            -latexoption=-no-shell-escape -outdir=build -Werror
+
+      - name: Copy only the PDF and create a redirect
+        run: |
+          test -s build/main.pdf
+          mkdir _site
+          cp build/main.pdf _site/ManifoldsWithCorners.pdf
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>ManifoldsWithCorners</title>
+          <meta http-equiv="refresh" content="0; url=ManifoldsWithCorners.pdf">
+          <a href="ManifoldsWithCorners.pdf">Read ManifoldsWithCorners (PDF)</a>
+          </html>
+          HTML
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Show the reader link
+        env:
+          PAGE_URL: ${{ steps.publish.outputs.page_url }}
+        run: |
+          printf '[Read the PDF](%s/ManifoldsWithCorners.pdf)\n' "${PAGE_URL%/}" >> "$GITHUB_STEP_SUMMARY"
