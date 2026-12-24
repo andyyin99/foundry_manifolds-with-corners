@@ -1,0 +1,274 @@
+% !TEX TS-program = pdflatexmk
+% !BIB TS-program = bibtex
+\documentclass[11pt]{article}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{latexsym}
+\usepackage{amsfonts}
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{bbm}
+\usepackage{quiver}
+\usepackage{mathrsfs}
+\usepackage{xparse}
+\usepackage{titletoc}
+\usepackage{adjustbox}
+\usepackage{fancyvrb}
+\usepackage[colorlinks=true,allcolors=black,urlcolor=blue!65!black]{hyperref}
+
+\usepackage[backend=bibtex,style=alphabetic,sorting=nyt,citestyle=alphabetic]{biblatex}
+\addbibresource{references.bib}
+\DeclareFieldFormat{postnote}{#1}
+\AtBeginBibliography{\setlength{\emergencystretch}{3em}}
+
+\DeclareUnicodeCharacter{03BB}{\ensuremath{\lambda}}
+\DeclareUnicodeCharacter{03B2}{\ensuremath{\beta}}
+\DeclareUnicodeCharacter{03C0}{\ensuremath{\pi}}
+
+\renewenvironment{verbatim}
+  {\VerbatimEnvironment
+   \setlength{\parindent}{0pt}%
+   \[
+    \begin{BVerbatim}[boxwidth=\dimexpr\linewidth-2\leftmargini\relax]}
+  {\end{BVerbatim}\]}
+
+% Blackboard bold characters
+\def\R{{\mathbb R}}
+\def\Q{{\mathbb Q}}
+\def\Z{{\mathbb Z}}
+\def\C{{\mathbb C}}
+\def\N{{\mathbb N}}
+
+\renewcommand{\baselinestretch}{1.2}
+
+\setlist[itemize]{leftmargin=*, itemsep=0.25em, parsep=0pt}
+
+\title{\textbf{ManifoldsWithCorners}: On computer algebra and AI in mathematics}
+\author{Andy Yin}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+Computer algebra systems, such as Wolfram Mathematica, Maple, and SageMath, have been used in many fields of mathematics to assist with symbolic computations. We shall discuss the interplay between computer algebra tools and AI coding agents. More generally, we shall discuss the role of computer algebra tools in the ongoing AI-driven upheaval of mathematics. Finally, we introduce a Wolfram Language package (`paclet'), \href{https://github.com/andyyin99/manifolds-with-corners}{\textbf{ManifoldsWithCorners}}, designed to perform calculations in the analysis of manifolds with corners.
+
+\section{AI, verification, and insight in mathematics}
+
+Since mid-2025, large language models have advanced from producing high-scoring solutions to competition math problems (circa July 2025), to proofs of relatively self-contained conjectures in discrete mathematics (from circa late 2025), to formally-verified (with high, albeit not infallible, confidence) proofs of dramatic results such as finite time blow-up for the Navier-Stokes equations and the Riemann hypothesis (circa late 2026).
+
+Among applications of large language models to mathematics, the best-known are natural-language proof generation and autoformalisation using proof assistants.
+
+Powerful large language models can produce natural-language writing that emulates mathematical reasoning at a research level. ‘Raw’ LLM-generated writing has many flaws; it can omit or obfuscate important reasoning while over-emphasising trivial matters. With effort, LLM-generated mathematical writing can often be massaged to a good standard of rigour and an acceptable standard of exposition. However, as natural language reasoning is not computer-checked against a logical framework, it is fallible without careful scrutiny from expert readers.
+
+Coding agents are also capable of devising remarkable formally-verified proofs using proof assistants. The best-known proof assistant is Lean. Although the mathematical community has yet to reach a clear consensus on the worth of autoformalised mathematics, Lean proofs of correctly-written statements are typically considered to be reliable. The reason is that the reliability of Lean proofs rests on relatively few load-bearing points: the kernel, the `elaborator', the community-built library \textbf{mathlib}, and the statement of the theorem written by the user. The kernel, elaborator, and \textbf{mathlib} have been extensively reviewed by the Lean community, leaving the end user only one thing to write and check by hand: the theorem or conjecture statement. The machine-generated proof itself does not need to be read by a person, and indeed it is almost always far too complicated to read or to be worth reading.
+
+% are poor sources of insight, not only because they are typically extremely long, but because the syntax of proof assistants, although it can mimic natural-language reasoning to a weak extent, is much unlike how people write and talk about mathematics.
+
+These applications of AI in mathematical research expose the differences between two facets of mathematical knowledge: verification --- confidence that a fact is true --- and insight --- an understanding of \emph{why} a fact is true and what it means for mathematics at large.
+
+It has mostly been the case, historically, that a proof supplied both. You had to develop a deep understanding of a conjecture to develop and apply the techniques needed to verify it. Once a theorem is proven to the satisfaction of mathematicians competent to verify its proof, the veracity of the fact is available to all. The insight is also available, perhaps diluted by passing from the discoverer's mind to the page, but there is little doubt the discoverer must have possessed this insight to have discovered the proof in the first place.
+
+Some moments in mathematical history have tested the unity of verification and insight. The famous four-colour theorem was proven in 1976 by a machine-assisted proof, prohibitive for a human to check and providing relatively little insight. However, the hypothesis of unity is now being tested more severely than ever before. Autoformalised proofs give us high confidence that a mathematical fact is true, but provide limited insight. This is not only because of their length but also because the syntax of proof assistants, though it can mimic natural-language reasoning to a limited extent, is largely unlike how people write and talk about mathematics in practice. On the other hand, with effort, LLMs can be made to generate natural language proofs that yield useful insights, despite their fallibility. However, it is common that AI-generated natural-language proofs and formal verifications of the same result, even when generated in tandem, do not closely coincide. (See \cite{bastounis-circelli-hansen_navier-stokes-lost-translation_2026}.)
+
+\section{On computer algebra}
+
+Some mathematicians are exploring ways to refine autoformalisation and its dual procedure --- the AI-assisted conversion of a formalised proof to a natural-language form --- to make them more accurate inverses of one another. (For example, see the `\href{https://github.com/scottnarmstrong/enslopification}{enslopification}' work of Armstrong.)
+
+Computer algebra tools may be one way to bridge the gap between natural language and formalised reasoning, and perhaps between insight and verification.
+
+We focus now on the Wolfram Language (and its associated software system, Mathematica), but much of what is said below applies to general computer algebra systems. The Wolfram Language deals with symbolic expressions with no inherent meaning. In particular, its expressions are untyped --- there is nothing to stop you from writing \(A + B\) when \(A, B\) are expressions that cannot be meaningfully added.
+
+This is very different from the behaviour of proof assistants such as Lean. Lean is built on dependent type theory, wherein the objects (`terms’) are classified by type. Type checking is fundamental to Lean. A mathematical statement is a type and a valid proof of that statement is a term of that type -- this is the Curry-Howard correspondence, on which the reliability of Lean rests. To check the validity of a proof, the Lean kernel applies a fixed set of transformation rules to it, and checks whether the final outcome has the correct type. The transformation rules permitted by the kernel are relatively few, and correspond to logical rules of inference. Another strength of Lean is the \textbf{mathlib}, a large corpus of mathematical concepts that have been built from the foundations of type theory. This means that Lean encodes mathematical concepts with exacting faithfulness.
+
+The Wolfram Language, and computer algebra systems, are very different. Wolfram is used for transforming expressions, uncoupled from the logical validity of the transformations. On this matter, Stephen Wolfram, creator of Mathematica and the Wolfram Language, said:
+
+\begin{quote}
+    “You see, in \emph{Mathematica}, one just takes an expression and then uses a sequence of transformation rules and looks at what comes out. But in the axiom setup in mathematics, one is usually interested in asking whether one can find any sequence of transformation rules that will get one from one particular expression to another. It’s basically the difference between calculation and proof. In a calculation one just wants to follow a procedure and get an answer. In a proof one wants to know whether there’s any path one can follow that goes from one statement to another. And as a practical matter it’s usually much easier to do calculations than to do proofs.”
+\end{quote}
+
+In a computer algebra system, transformation rules do not need to be exhaustively verified for logical validity. Objects do not need to be defined painstakingly from the fundamental objects of the language.
+
+Nonetheless, computer algebra systems provide a far more rigid framework than pure natural-language reasoning. In mathematics as in programming, we employ abstractions of complex objects. We reduce the study of a complex object to the study of attributes or computable quantities attached to it. Assuming that the appropriate abstractions are implemented in the Wolfram Language, either by a user themselves or by a preexisting package, translating a natural-language proof to Wolfram code can be a `lightweight' way of formalising a proof.
+
+Although the Wolfram Language lacks a library of definitions as comprehensive and as thoroughly checked as the Lean \textbf{mathlib}, there exist plenty of Wolfram paclets encoding notions from numerous areas of mathematics. (Nonetheless, one will probably have to accept that only a fragment, if any, of any given proof can be meaningfully translated to computer algebra.)
+
+Coding agents can autonomously generate computer algebra code to assist in testing and verifying a conjecture, assuming that the techniques required are within the scope of the computer algebra language in question. The advantage, compared to a proof assistant, is that computer algebra languages are made for calculations. For example, the Wolfram language has sophisticated integration methods. Although some such methods can be implemented in Lean, it is extremely laborious to do so given that they must be built from first principles. Another advantage is that, given that concepts do not need to be unfolded to first principles, computer algebra code --- even AI-generated --- is much more feasible to read by eye. It is perhaps more likely that a user will gain insight from reading computer algebra code than proof assistant code.
+
+There is more potential for a user to `co-work' with an agent, writing a code fragment or an outline for a calculation or proof and having the agent fill it out. With proof assistants, there is very little co-working to speak of. The statement of a conjecture \emph{must} be human-written, because a machine cannot guarantee that the formal statement of a conjecture represents the statement that a human intended. The text of an autoformalised proof is virtually always completely AI-written. Again, due to their complexity and the verbosity of Lean, there is very little that a person can do to `help' a coding agent.
+
+The point is: computer algebra may help to keep human reasoning in the loop, and therefore to preserve the insight that is one of the reasons mathematicians do their work in the first place.
+
+\section{On manifolds with corners}
+
+\href{https://github.com/andyyin99/manifolds-with-corners}{\textbf{ManifoldsWithCorners}} is a Wolfram language paclet for analysis on manifolds with corners.
+
+In geometry, manifolds are a central object of study. A manifold is a geometric object locally resembling Euclidean space. For example, if one zooms in very close to a point on a sphere, the sphere starts to look like a two-dimensional plane. An example of a manifold with \emph{boundary} is the southern (or northern) hemisphere of the Earth. Its boundary is the equator. A manifold with \emph{corners} permits a more complicated boundary. For example, take the region of the southern hemisphere between $110^\circ \mathrm{E}$ and $160^\circ \mathrm{E}$. This is a manifold with corners (containing Australia!). It has three boundary components. (One is part of the equator, one is the line of longitude at $110^\circ \mathrm{E}$, and one is the line of longitude at $160^\circ \mathrm{E}$.) Each pair of boundary components meets in a corner.
+
+In the analysis of manifolds with boundary and corners, one particularly influential figure is Australian mathematician Richard Melrose (MIT). Melrose pioneered a `b-philosophy' (`b' for `boundary') that interprets problems through the lens of analysis on manifolds with boundary. A few themes in the b-philosophy are:
+\begin{itemize}
+	\item \emph{Compactification:} Artificially introducing extra points is a potent way to resolve ambiguities and unlock new perspectives. For example, rather than directly study a manifold that is infinite in size, extend it by introducing a `boundary at infinity', so that unbounded trajectories tend towards a point on the boundary. 
+	\item \emph{Kernel-based techniques:} One is frequently interested in differential equations on manifolds with boundary. In its most abstract form, a linear differential equation takes the form $P u = f$, where $u, f$ are functions on a manifold $M$, and $P$ is a linear differential operator. A kernel-based way to study this equation might be to construct a one-sided inverse: an operator $Q$ such that $PQ f = f$. The point is that $P$ and $Q$ are operators. A vector is to a matrix what a function is to an operator. Just as a matrix has two dimensions (height and width), an operator depends on twice as many variables. It is a function (more appropriately speaking, a distribution) on the manifold $M^2$. If $M$ is a manifold with boundary, then $M^2$ has \emph{two} boundary components that meet in a corner. This is why studying manifolds with corners is so important!
+\end{itemize}
+These ideas are widespread in mathematics and are by no means unique to the `b-philosophy', but appear frequently in it. For more, see \cite{melrose_aps-index-theorem_1993}.
+
+The paclet \textbf{ManifoldsWithCorners} translates some of these ideas and techniques to computer algebra.
+
+\section{Background theory}
+
+We give some background on the analysis of manifolds with corners, to give context for the paclet.
+
+First, we introduce a natural class of functions on a manifold with corners: the \emph{polyhomogeneous functions}. Such functions are smooth in the interior of the manifold, away from its boundary, but may not extend smoothly up to the boundary. However, they have \emph{asymptotic expansions} at the boundary.
+
+% Studying the geometry of a manifold is intimately connected to studying the smooth functions on that manifold. On a manifold with corners, a natural replacement for the class of smooth functions is the class of \emph{polyhomogeneous functions}. Such functions are smooth away from the boundary, but may not extend smoothly to the boundary. However, they have \emph{asymptotic expansions} at the boundary.
+
+%A polyhomogeneous (phg) function on $X$ is a function $u$, smooth on $X^\circ$ and having an asymptotic expansion in $x$:
+
+Let $x$ be a variable measuring the distance to the boundary. Then, as $x \to 0$, a polyhomogeneous function $u$ is asymptotic to an expansion of the form
+\begin{align*}
+    u \sim a_{z_1} x^{z_1} + a_{z_2} x^{z_2} + a_{z_3} x^{z_3} + \ldots
+\end{align*}
+%The symbol $\sim$ indicates an asymptotic agreement, meaning that the error between $u$ and the expansion vanishes rapidly.
+where $a_{z_i}, z_i$ are real- or complex-valued constants. This expansion resembles a Taylor expansion, but, unlike in a Taylor expansion, the exponents $z_i$ may be non-integral. Actually, more generally, a polyhomogeneous function admits an expansion including logarithms:
+\begin{align*}
+    u \sim \sum_{(z,p) \in E} a_{z,p} x^z \left(\log x \right)^p.
+\end{align*}
+Here the set $E$ is called the \emph{index set} of $u$.
+
+The boundary of manifold with corners may consist of several boundary faces. A polyhomogeneous function admits an expansion of the above form at every face, with possibly different index sets at each face.
+
+As a very simple demonstration of the b-philosophy and the paclet \textbf{ManifoldsWithCorners}, let us study a differential equation
+\begin{align*}
+	Pu(x) &= f(x) \text{ for } x > 0,
+\end{align*}
+where
+\begin{align*}
+	P &= a_2 \left(x \frac{\partial}{\partial x} \right)^2 + a_1 x \frac{\partial}{\partial x} + a_0.
+\end{align*}
+
+In the special case where $f = 0$, the solutions are linear combinations of $x^{\lambda_1}$ and $x^{\lambda_2}$, where $\lambda_1, \lambda_2$ are the solutions of the indicial equation $P(z) = 0$, where $P(z) := a_2 z^2 + a_1 z + a_0$. This excludes the case $\lambda_1 = \lambda_2$, in which case the solutions are linear combinations of $x^{\lambda_1}$ and $x^{\lambda_1} \log x$. Let us assume the former case, $\lambda_1 \neq \lambda_2$.
+
+To describe solutions to $Pu(x) = f(x)$, we solve for a Green's function $G(x,y)$. This will be a function such that $\mathcal{G}f(x) := \int G(x,y) f(y) \,(dy/y)$ is a solution to the equation, i.e. $P\mathcal{G} f(x) = f(x)$.
+
+%Two possible Green's functions are the forward and backward:
+%\begin{align*}
+%    G_+(x,y) &=
+%    \begin{cases}
+%        0 & 0 < x \leq y \\
+%        P'(\lambda_0) (x/y)^{\lambda_0} + P'(\lambda_1) (x/y)^{\lambda_1} & x > y
+%    \end{cases} \\
+%    G_-(x,y) &=
+%    \begin{cases}
+%        - P'(\lambda_0) (x/y)^{\lambda_0} - P'(\lambda_1) (x/y)^{\lambda_1} & 0 < x \leq y \\
+%        0 & x > y
+%    \end{cases}
+%\end{align*}
+
+One possible Green's function is the following:
+\begin{align*}
+    G(x,y) &=
+    \begin{cases}
+        -(P'(\lambda_2))^{-1} (x/y)^{\lambda_2} & 0 < x \leq y, \\
+        (P'(\lambda_1))^{-1} (x/y)^{\lambda_1} & 0 < y \leq x.
+    \end{cases}
+\end{align*}
+
+%We study the structure of $G_\pm(x,y)$. They are functions of $(x,y)$, where $x, y \geq 0$. That is, they are defined on $\R_+^2$. This is a quadrant, which is a two-dimensional manifold with corner. The function is piecewise smooth; the two pieces are separated by the diagonal $y = x$.
+
+%Above the diagonal ($x < y$), $G(x,y) = -P'(\lambda_0) (x/y)^\lambda_0$. As $x \to 0$, the Green's function grows or vanishes at the order $\lambda_0$. Below the diagonal ($x > y$), the Green's function is of order $\lambda_1$.
+
+If $y$ is fixed and $x \to 0$, the Green's function grows or vanishes at the order $\lambda_2$. As $x$ is fixed and $y \to 0$, the Green's function is of order $-\lambda_1$. What happens as both $x, y \to 0$? Then the ratio $x/y$ has an indeterminate form $0/0$. To fix this, we draw inspiration from the b-philosophy: \emph{resolve ambiguities by introducing artificial points.} We `blow up' $\R^2_+$ by replacing the corner with a quarter-circle.
+
+%fig 5 from diagrams-old
+
+On approach to the quarter-circle (called the front face), the ratio $x/y$ is not indeterminate. Each point on the front face corresponds to a different limiting value of $x/y$. Because of this, $G(x,y)$ extends smoothly to the front face.
+
+Indeed $G(x,y)$ is a polyhomogeneous function. To summarise what we have described above, its index set at the left face $(x=0)$ is generated by $(\lambda_2, 0)$; its index set at the front face is generated by $(0,0)$; its index set at the right face $(y=0)$ is generated by $(-\lambda_1, 0)$.
+
+%diagram of blow-up space with index sets of G, similar to figs 6 and 7 of diagrams-old
+
+In \textbf{ManifoldsWithCorners}, we can encode this as follows:
+\begin{verbatim}
+indSet[a_] := CreateIndexSet[{{a, 0}}];
+G[λ2_, λ1_] := CreateIndexFamily[3, {1, 2, 3},
+    {indSet[λ2], indSet[0], indSet[-λ1]}];
+\end{verbatim}
+
+Now let's determine the behavior of the solution $\mathcal{G}f(x) := \int G(x,y) f(y) \,(dy/y)$. Let $f(x)$ be a smooth function of $x > 0$. For the sake of simplicity, assume that, at least when $x$ is small, $f$ is equal to a power of $x$: $f(x) = x^z$ if $x \approx 0$. When $x$ is very large, we assume $f(x) = 0$; this is to make sure that all integrals involved are finite. We encode $f$ as follows:
+\begin{verbatim}
+f = CreateIndexFamily[3, {3}, {indSet[z]}];
+\end{verbatim}
+To study $\mathcal{G}f$, the formula $\mathcal{G}f(x) := \int G(x,y) f(y) \,(dy/y)$ needs to be rewritten in terms of `b-maps'.
+
+Observe that $f$ lives on a half-line $\R_+$ and that $G$ lives on the blow-up space, denoted by $(\R_+)^2_b$. These two spaces are related by projection maps $\beta_1, \beta_2 : (\R_+)^2_b \to \R_+$. Each of these maps collapses the front face, then collapses one of two axes of the quadrant. Then, $\mathcal{G}$ can be written in terms of these maps as
+\begin{align*}
+    \mathcal{G}f = (\beta_1)_* \left( G (\beta_2)^* f \right)
+\end{align*}
+(The upper asterisk denotes a \emph{pullback}; the lower asterisk denotes a \emph{pushforward}.)
+
+%include similar diagram as figure 8, except instead of having three maps \beta, \pi_l, \pi_r, we consolidate into \beta_1, \beta_2.
+
+%Let $\beta : (\R_+)^2_b \to \R_+^2$ be a `blow-down' map that collapses the front face. Let $\pi_\mathrm{l}, \pi_\mathrm{r} : (\R_+)^2 \to \R_+$ be the projections onto the first and second factors of $\R_+$.
+
+%These maps are encoded by lifting matrices. The lifting matrix of a b-map map $b : X \to Y$ has rows corresponding to the boundary faces of $Y$ and columns corresponding to the boundary faces of $X$. A lifting matrix describes how the boundary hypersurfaces map. For example, the lifting matrix of $\beta$ is $\begin{pmatrix}1&1&0\\0&1&1\end{pmatrix}$. It describes how $\mathrm{lf}$ gets mapped to $\mathrm{lf}$, $\mathrm{rf}$ to $\mathrm{rf}$, and $\mathrm{ff}$ gets collapsed to $\mathrm{lf} \cap \mathrm{rf}$.
+
+These maps are encoded by lifting matrices. A lifting matrix describes how a map transforms boundary faces. For example, the lifting matrix of $\beta_1$ is $\begin{pmatrix}1 & 1 & 0\end{pmatrix}$. It essentially says that the left face and the front face get mapped to the boundary of $\R_+$, and that the right face disappears. The lifting matrices encode how polyhomogeneous functions behave under pullbacks and pushforwards. Let us implement these lifting matrices in \textbf{ManifoldsWithCorners}:
+\begin{verbatim}
+π1 = ProjectionLiftingMatrix[3, {1, 3}, PSubmanifold[3, {3}]];
+π2 = ProjectionLiftingMatrix[3, {1, 3}, PSubmanifold[3, {1}]];
+corner = PSubmanifold[3, {1, 3}, 2, 2];
+β = BlowUpLiftingMatrix[3, {1, 3}, corner];
+
+β1 = π1 . β;
+β2 = π2 . β;
+\end{verbatim}
+
+\begingroup
+\fvset{commandchars=\\\(\)}
+\newcommand{\wlout}{\color{blue!65!black}}
+\newcommand{\wloutlabel}{\wlout\sffamily\bfseries Output}
+Then, we can compute the index sets of $\mathcal{G}f$:
+\begin{verbatim}
+G[f_IndexFamily] := PushforwardConditional[
+    G[λ2, λ1] + Pullback[f, β2], β1];
+Assuming[λ1 < λ2 && Element[z, Reals], ViewIndexFamily[G[f]]]
+
+\wloutlabel
+\wlout ConditionalExpression[
+\wlout     {IndexSet[{Index[z, 0], Index[λ2, 0]}], Missing[], Missing[]},
+\wlout     z > λ1]
+\end{verbatim}
+
+This says that $\mathcal{G} f$ is well-defined if $z > \lambda_1$, and that $\mathcal{G} f$ is polyhomogeneous. Moreover, its index set tells us that, as $x \to 0$, $\mathcal{G}f$ has an expansion with one leading term of order $z$ and one of order $\lambda_2$, i.e. $\mathcal{G}f(x) \sim h(x) x^z + h_2(x) x^{\lambda_2}$.
+
+What if $z = \lambda_2$?
+
+\begin{verbatim}
+f2 = CreateIndexFamily[3, {3}, {indSet[λ2]}];
+Assuming[λ1 < λ2, ViewIndexFamily[G[f2]]]
+
+\wloutlabel
+\wlout {IndexSet[{Index[λ2, 1]}], Missing[], Missing[]}
+\end{verbatim}
+\endgroup
+
+The expression \verb|Index[λ2,1]| represents an index of the form $(\lambda_2, 1)$, which represents a term of the form $x^{\lambda_2} \log x$. This means $\mathcal{G} f(x) \sim h(x) x^{\lambda_2} \log x + g(x) x^{\lambda_2}$. That is, when the right-hand side satisfies $f \sim x^z$ and $z$ equals a root of the indicial polynomial, then log term(s) appear in the solution.
+
+%The lifting matrix of a b-map map $b : X \to Y$ has rows corresponding to the boundary faces of $Y$ and columns corresponding to the boundary faces of $X$. A lifting matrix describes how the boundary hypersurfaces map. For example, the lifting matrix of $\beta$ is $\begin{pmatrix}1&1&0\\0&1&1\end{pmatrix}$. It describes how $\mathrm{lf}$ gets mapped to $\mathrm{lf}$, $\mathrm{rf}$ to $\mathrm{rf}$, and $\mathrm{ff}$ gets collapsed to $\mathrm{lf} \cap \mathrm{rf}$.
+
+%\begin{align*}
+%    \mathcal{G}f = (\pi_\mathrm{l})_* \beta_* \left( G \beta^* (\pi_\mathrm{r})^*f \right)
+%\end{align*}
+
+\section{Further applications}
+
+\href{https://github.com/andyyin99/manifolds-with-corners/tree/main/Examples}{See here} for some more sophisticated applications of \textbf{ManifoldsWithCorners}.
+
+\printbibliography
+
+\end{document}
